@@ -14,3 +14,4 @@ Entra aquí algo que bloquea código, que cambia de forma cara de revertir cómo
 | **019 — Promoción a `prod`**: mismo artefacto, primera subida del libro real, ensayo de restauración | Uso real en la nube | 018 | Sin empezar |
 | **Antigüedad del contraste de los tipos en la Renta de enero** en la nube (`CLOUD_ECB_STALE_DAYS` frente a `atlas.config.json`) | Nada: puede diferir en notas de `atlas tax`, nunca en cifras | Decisión menor | Abierta |
 | **Criterios fiscales en disputa o de certeza baja** (#4, #7, #8, #13, #15, #24) | La primera declaración hecha con la aplicación | El usuario (no hay asesor fiscal) | Ver [`fiscal-questions.md`](fiscal-questions.md) |
+| **`vite-plugin-pwa` 1.1.0** para cerrar los cuatro avisos moderados de `npm audit` (`glob`/`minimatch` vía `workbox-build`); es un cambio mayor | Nada: `verify` solo falla con avisos altos o críticos | Decisión menor (2026-12-12) | Abierta |
