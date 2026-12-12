@@ -264,6 +264,8 @@ export const ERRORS_LEDGER: Record<string, Entry> = {
     cli: () => "Está reservado para una feature posterior y esta CLI no lo proyecta.",
   },
   unknown_event_type: (d, v) => `Tipo de evento desconocido: «${v.text(d.type)}».`,
+  inactive_account_holds: (d, v) =>
+    `La cuenta ${v.one(d.account_id)} está inactiva y todavía conserva efectivo o posiciones.`,
   negative_position: (d, v) =>
     `Posición negativa en ${
       typeof d.key === "string"

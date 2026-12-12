@@ -5,6 +5,7 @@
 
 import { Quantity } from "../money/quantity.js";
 import type { AssetId } from "../schema/events.js";
+import { cashBalances } from "./cash.js";
 import { sharedIsins } from "./isin.js";
 import { openQuantity } from "./lots.js";
 import type { LedgerState } from "./state.js";
@@ -36,6 +37,28 @@ export const integrity = (state: LedgerState): IntegrityFinding[] => {
         code: "negative_position",
         message: `${key} is ${quantity.toString()}`,
         event_ids: [],
+      });
+    }
+  }
+  // An inactive account that still holds something: the flag says it is done with, and the
+  // ledger says otherwise. Recording on it is allowed, so this is how it is noticed afterwards.
+  const holding = new Set<string>();
+  for (const [key, quantity] of state.positions) {
+    if (!quantity.isZero()) {
+      holding.add(splitPositionKey(key)[0]);
+    }
+  }
+  for (const { account_id } of cashBalances(state)) {
+    holding.add(account_id);
+  }
+  for (const accountId of [...state.accounts.keys()].sort()) {
+    if (state.accounts.get(accountId)?.active === false && holding.has(accountId)) {
+      findings.push({
+        severity: "warning",
+        code: "inactive_account_holds",
+        message: `account ${accountId} is inactive and still holds cash or positions`,
+        event_ids: [],
+        details: { account_id: accountId },
       });
     }
   }

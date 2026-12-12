@@ -436,6 +436,12 @@ export interface LedgerState {
   positionOf: Map<Ulid, number>;
   /** Accounts and assets referenced by any non-reversed operation or tracking event. */
   usage: { accounts: Set<AccountId>; assets: Set<AssetId> };
+  /**
+   * The stretches of file positions in which an account was marked inactive, `[from, to)`, the
+   * catalogue being projected before the operations: an operation recorded inside one is on an
+   * inactive account, whatever the account is today. `to` is `Infinity` while it still is.
+   */
+  inactiveSpans: Map<AccountId, [number, number][]>;
 }
 
 // The key of a position or a balance is `<account>|<other>`. Nothing restricts an id, so
@@ -495,6 +501,7 @@ export const createEmptyState = (fiscalSettings: Settings): LedgerState => ({
   fingerprints: new Map(),
   positionOf: new Map(),
   usage: { accounts: new Set(), assets: new Set() },
+  inactiveSpans: new Map(),
 });
 
 export const addWarning = (
