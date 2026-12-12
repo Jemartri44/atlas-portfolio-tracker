@@ -24,7 +24,7 @@ Los secretos `ATLAS_<ENTORNO>_TFVARS_B64` y `ATLAS_<ENTORNO>_BACKEND_B64` (y los
 - `infra/envs/<dev|prod>/terraform.tfvars.example`: todas las variables obligatorias de la pila. Los cuatro valores de artefacto no van: los pone el *pipeline*. `certificate_arn`, `oac_spa_id` y `oac_api_id` salen de las salidas del *bootstrap* de ese entorno (paso 4 de arriba). **`mail_sender` y `domain` tienen que ser iguales que en el `terraform.tfvars` del *bootstrap* del mismo entorno**; nada lo comprueba sobre los ficheros privados.
 - `infra/envs/<dev|prod>/backend.hcl.example`: `bucket` (`atlas-account-tfstate-<sufijo>`, el del *bootstrap* de la cuenta), `key` (`envs/<entorno>/terraform.tfstate`) y `region`. `use_lockfile` ya está en `versions.tf`.
 
-Se suben sin pasar por la línea de órdenes ni el historial: `base64 -w0 <fichero> | gh secret set <NOMBRE>` (con `--env prod` para los `ATLAS_PROD_*`).
+Los ficheros de verdad viven en `~/personal/atlas/privado/terraform/<entorno>/` (`stack.tfvars`, `backend.hcl`, y el `terraform.tfvars` del *bootstrap*), y **son la fuente** (ADR-0034, nota del 2026-12-12). Los secretos se derivan de ellos, sin pasar por la línea de órdenes ni el historial, con `infra/scripts/sync-ci-secrets.sh --env <dev|prod>` (`--dry-run` para ver qué subiría): comprueba que `domain` y `mail_sender` coinciden con los del *bootstrap*, pide teclear el entorno en una terminal y solo imprime nombres. Cada vez que cambie uno de los ficheros, se vuelve a ejecutar.
 
 ## Plan de tarifa plana de CloudFront
 
