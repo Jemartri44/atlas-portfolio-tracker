@@ -34,6 +34,7 @@ export const BOOLEAN_FLAGS: ReadonlySet<string> = new Set([
   "json",
   // Of a command.
   "accept-currency",
+  "active",
   "all",
   "allow-in-repository",
   "boxes",
@@ -54,6 +55,8 @@ export const BOOLEAN_FLAGS: ReadonlySet<string> = new Set([
 
 /** The flags that say "no" to another one, both ways: the way to write that no. */
 const OPPOSITES: Readonly<Record<string, string>> = {
+  active: "inactive",
+  inactive: "active",
   "neutrality-regime": "no-neutrality-regime",
   "no-neutrality-regime": "neutrality-regime",
   transferable: "not-transferable",

@@ -42,7 +42,16 @@ import {
   renderQuery,
 } from "./shared.js";
 
-const ACCOUNT_FLAGS = ["id", "name", "platform", "book", "base-currency", "country", "inactive"];
+const ACCOUNT_FLAGS = [
+  "id",
+  "name",
+  "platform",
+  "book",
+  "base-currency",
+  "country",
+  "active",
+  "inactive",
+];
 const ASSET_FLAGS = [
   "id",
   "type",
@@ -58,6 +67,7 @@ const ASSET_FLAGS = [
   "issuer-country",
   "transferable",
   "not-transferable",
+  "active",
   "inactive",
 ];
 
@@ -80,7 +90,12 @@ const catalogueDraft = (
   assertKnownFlags(flags, [...allowed, ...GLOBAL_FLAGS]);
   const draft: Record<string, unknown> = { ...current, type };
   for (const flag of allowed) {
-    if (flag === "inactive" || flag === "transferable" || flag === "not-transferable") {
+    if (
+      flag === "active" ||
+      flag === "inactive" ||
+      flag === "transferable" ||
+      flag === "not-transferable"
+    ) {
       continue;
     }
     const value = stringFlag(flags, flag);
@@ -88,8 +103,13 @@ const catalogueDraft = (
       draft[flag === "id" ? (isAccount ? "account_id" : "asset_id") : fieldOf(flag)] = value;
     }
   }
+  if (booleanFlag(flags, "active") && booleanFlag(flags, "inactive")) {
+    throw new UsageError("--active y --inactive son excluyentes");
+  }
   if (booleanFlag(flags, "inactive")) {
     draft.active = false;
+  } else if (booleanFlag(flags, "active")) {
+    draft.active = true;
   } else if (draft.active === undefined) {
     draft.active = true;
   }
