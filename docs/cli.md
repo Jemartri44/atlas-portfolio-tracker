@@ -16,6 +16,9 @@ atlas add cash-in --account acc_fund --value-date 2026-08-31 --amount 5000 --cur
 atlas add buy --account acc_fund --asset ast_world --trade-date 2026-09-01 --value-date 2026-09-02 \
   --quantity 10.123456 --amount 1000 --currency EUR --fx-rate 1 --fx-rate-date 2026-09-02 --yes
 
+# Una cuenta o un activo que se deja de usar, y que se vuelve a usar: --inactive / --active
+atlas account update acc_fund --inactive --yes
+
 # Consultas
 atlas positions          # posición física por cuenta y activo, a hoy (--date AAAA-MM-DD para otra fecha)
 atlas lots               # lotes fiscales (FIFO global por activo), con fecha y coste en EUR

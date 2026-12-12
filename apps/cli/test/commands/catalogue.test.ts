@@ -40,6 +40,15 @@ describe("atlas account / asset", () => {
     expect(h.text()).toContain("Fondos indexados");
     expect(h.text()).toMatch(/no$/m);
     h.reset();
+    expect(await h.exec(["account", "update", "acc_fund", "--active", "--inactive", "--yes"])).toBe(
+      64,
+    );
+    expect(await h.exec(["account", "update", "acc_fund", "--active", "--yes"])).toBe(0);
+    h.reset();
+    expect(await h.exec(["account", "list", "--json"])).toBe(0);
+    expect((h.json() as { active: boolean }[])[0]?.active).toBe(true);
+    expect(await h.exec(["account", "update", "acc_fund", "--inactive", "--yes"])).toBe(0);
+    h.reset();
     expect(await h.exec(["account", "list", "--json"])).toBe(0);
     expect((h.json() as { account_id: string }[])[0]?.account_id).toBe("acc_fund");
     expect(await h.exec(["account", "update", "acc_none", "--name", "x", "--yes"])).toBe(64);

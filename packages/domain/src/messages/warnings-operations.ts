@@ -20,6 +20,8 @@ export const WARNINGS_OPERATIONS: Record<string, Entry> = {
   },
   same_asset_two_accounts: (d, v) =>
     `${v.one(d.asset_id)} está ahora en ${v.num(v.count(d.accounts))} cuentas; el FIFO sigue siendo global, entre todas ellas.`,
+  operation_on_inactive_account: (d, v) =>
+    `La cuenta ${v.one(d.account_id)} está marcada como inactiva y se ha registrado un movimiento en ella. Si sigue en uso, reactívala; si no, comprueba que la cuenta es la que querías.`,
   transfer_not_between_funds: {
     say: (d, v) =>
       `Un traspaso con ${v.one(d.from_asset_id)} y ${v.one(d.to_asset_id)} no puede diferir impuestos: ${v.one(d.asset_id)} no es un fondo. Hacienda lo trata como una venta y una compra; regístralo así para que la renta lo cuente.`,

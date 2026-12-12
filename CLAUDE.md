@@ -10,7 +10,7 @@ Personal investment portfolio manager, single user, 20+ year horizon. It records
 
 **The web is the main surface.** The `atlas` console (`apps/cli`) is the maintenance tool: data entry and correction, `check`, backups and restore, export, `admin`, `synth`, and a few JSON reports (`positions`, `lots`, `tax`, `m720`, `m721`, …) so that Claude can diagnose a ledger without the web. New views and simulations go in the web, not in the console (`docs/cli.md`).
 
-User: Spanish tax resident. Planned integrations: MyInvestor (fund statements) and Interactive Brokers (Flex Query). Cash is recorded by hand.
+User: Spanish tax resident. Platforms: MyInvestor (index funds, core), Trade Republic (gold ETC and directly held bitcoin, core) and Interactive Brokers Ireland (one cash account, the bucket). Planned integrations, in this order: IBKR (Flex Web Service), Trade Republic (CSV export, no official API) and MyInvestor (Excel/PDF). Cash is recorded by hand.
 
 ## Documents
 
@@ -117,7 +117,7 @@ The user directs the project with a high-level assistant that writes decision ro
 
 Real statements, screenshots and anything personal live in `~/personal/atlas/privado/` (never committed):
 
-- `~/personal/atlas/privado/statements/myinvestor/`, `~/personal/atlas/privado/statements/ibkr/` — raw exports, used only to learn the format when writing parsers and synthetic fixtures.
+- `~/personal/atlas/privado/statements/myinvestor/`, `.../ibkr/`, `.../trade-republic/` — raw exports, used only to learn the format when writing parsers and synthetic fixtures.
 - `~/personal/atlas/privado/ui-refs/` — screenshots the user likes, as layout references for Round 7.
 
 ## Domain traps

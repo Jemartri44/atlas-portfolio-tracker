@@ -199,6 +199,7 @@ describe("architecture: the tax engine", () => {
       "fingerprints",
       "positionOf",
       "usage",
+      "inactiveSpans",
     ]);
     // The state as it is built is contrasted too, in the domain's own tests
     // (`test/projections/state-keys.test.ts`), which no reading of the source
