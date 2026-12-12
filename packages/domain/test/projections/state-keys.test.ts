@@ -51,6 +51,7 @@ describe("the keys of the state of the ledger", () => {
         "fingerprints",
         "positionOf",
         "usage",
+        "inactiveSpans",
       ].sort(),
     );
   });

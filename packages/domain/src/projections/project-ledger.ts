@@ -14,6 +14,7 @@ import type { Ulid } from "../ids/ulid.js";
 import { isReservedEventType } from "../schema/envelope.js";
 import type {
   AccountCreatedEvent,
+  AccountId,
   AccountUpdatedEvent,
   AssetCreatedEvent,
   AssetUpdatedEvent,
@@ -34,6 +35,7 @@ import {
   applyAccountUpdated,
   applyAssetCreated,
   applyAssetUpdated,
+  warnInactiveAccounts,
 } from "./catalogue.js";
 import { applyCorporateAction, referencesOf } from "./corporate-actions.js";
 import { correctionRoots } from "./correction-root.js";
@@ -226,8 +228,8 @@ export const orderForProjection = (
     .map((entry) => ({ ...entry, date: businessDateOf(state, entry.event) }))
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.position - b.position));
 
-const recordUsage = (state: LedgerState, event: SupportedEvent): void => {
-  const { accounts, assets } = state.usage;
+/** The accounts an event names. */
+const accountsOf = (event: SupportedEvent): AccountId[] => {
   switch (event.type) {
     case "buy":
     case "sell":
@@ -235,34 +237,48 @@ const recordUsage = (state: LedgerState, event: SupportedEvent): void => {
     case "valuation":
     case "order_placed":
     case "thesis_opened":
-      accounts.add(event.account_id);
-      assets.add(event.asset_id);
-      break;
     case "interest":
     case "fx_exchange":
     case "cash_deposit":
     case "cash_withdrawal":
     case "standalone_fee":
-      accounts.add(event.account_id);
+    case "swap":
+      return [event.account_id];
+    case "transfer":
+    case "transfer_requested":
+      return [event.from_account_id, event.to_account_id];
+    case "corporate_action":
+      return [...referencesOf(event).accounts];
+    default:
+      return [];
+  }
+};
+
+const recordUsage = (state: LedgerState, event: SupportedEvent): void => {
+  const { accounts, assets } = state.usage;
+  for (const account of accountsOf(event)) {
+    accounts.add(account);
+  }
+  switch (event.type) {
+    case "buy":
+    case "sell":
+    case "dividend":
+    case "valuation":
+    case "order_placed":
+    case "thesis_opened":
+      assets.add(event.asset_id);
       break;
     case "swap":
-      accounts.add(event.account_id);
       assets.add(event.from_asset_id);
       assets.add(event.to_asset_id);
       break;
     case "transfer":
     case "transfer_requested":
-      accounts.add(event.from_account_id);
-      accounts.add(event.to_account_id);
       assets.add(event.from_asset_id);
       assets.add(event.to_asset_id);
       break;
     case "corporate_action": {
-      const references = referencesOf(event);
-      for (const account of references.accounts) {
-        accounts.add(account);
-      }
-      for (const asset of references.assets) {
+      for (const asset of referencesOf(event).assets) {
         assets.add(asset);
       }
       break;
@@ -573,6 +589,10 @@ export const projectLedger = (
     state.eventFacts.set(entry.event.id, { date: entry.date, type: entry.event.type });
     guarded(entry.event, () => {
       applyOperation(state, entry.event, entry.position);
+      // A price noted on an inactive account is not a movement of it.
+      if (entry.event.type !== "valuation") {
+        warnInactiveAccounts(state, entry.event.id, accountsOf(entry.event), entry.position);
+      }
       // After applying, never before: an event the projection rejected must not
       // date a currency either.
       noteFxRates(state, entry.event, entry.date);

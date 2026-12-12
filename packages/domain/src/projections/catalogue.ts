@@ -2,6 +2,7 @@
 // full resulting state; previous identifiers go to `identifier_history`.
 
 import { ProjectionError } from "../errors.js";
+import type { Ulid } from "../ids/ulid.js";
 import type {
   AccountCreatedEvent,
   AccountId,
@@ -44,6 +45,22 @@ export const applyAccountCreated = (state: LedgerState, event: AccountCreatedEve
   }
   const { type: _type, id, recorded_at: _recordedAt, schema_version: _version, ...fields } = event;
   state.accounts.set(event.account_id, { ...fields, history: [id] });
+  trackInactive(state, event);
+};
+
+const trackInactive = (
+  state: LedgerState,
+  event: AccountCreatedEvent | AccountUpdatedEvent,
+): void => {
+  const position = state.positionOf.get(event.id) as number;
+  const spans = state.inactiveSpans.get(event.account_id) ?? [];
+  const open = spans.find(([, to]) => to === Number.POSITIVE_INFINITY);
+  if (!event.active && open === undefined) {
+    spans.push([position, Number.POSITIVE_INFINITY]);
+    state.inactiveSpans.set(event.account_id, spans);
+  } else if (event.active && open !== undefined) {
+    open[1] = position;
+  }
 };
 
 export const applyAccountUpdated = (state: LedgerState, event: AccountUpdatedEvent): void => {
@@ -58,6 +75,28 @@ export const applyAccountUpdated = (state: LedgerState, event: AccountUpdatedEve
   }
   const { type: _type, id, recorded_at: _recordedAt, schema_version: _version, ...fields } = event;
   state.accounts.set(event.account_id, { ...fields, history: [...current.history, id] });
+  trackInactive(state, event);
+};
+
+/** An operation recorded after its account was marked inactive: allowed, and said. */
+export const warnInactiveAccounts = (
+  state: LedgerState,
+  eventId: Ulid,
+  accountIds: readonly AccountId[],
+  position: number,
+): void => {
+  for (const accountId of new Set(accountIds)) {
+    const spans = state.inactiveSpans.get(accountId) ?? [];
+    if (spans.some(([from, to]) => from < position && position < to)) {
+      addWarning(
+        state,
+        "operation_on_inactive_account",
+        eventId,
+        `account ${accountId} is inactive; the operation was recorded anyway`,
+        { account_id: accountId },
+      );
+    }
+  }
 };
 
 export const applyAssetCreated = (state: LedgerState, event: AssetCreatedEvent): void => {

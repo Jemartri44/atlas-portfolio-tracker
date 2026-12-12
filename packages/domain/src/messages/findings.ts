@@ -44,6 +44,14 @@ export const FINDINGS: Record<string, FindingEntry> = {
     todo: () =>
       "Registra las operaciones de ese valor en un solo activo. Mientras los dos existan, las cifras fiscales de ese valor pueden estar mal.",
   },
+  inactive_account_holds: {
+    what: () => "Una cuenta marcada como inactiva todavía tiene efectivo o posiciones.",
+    todo: () =>
+      "Si ya no la usas, saca lo que queda (una venta, un traspaso o una retirada) y registra el movimiento; si la sigues usando, vuelve a marcarla como activa.",
+    facts: (d, v) =>
+      `La cuenta ${v.one(d.account_id)} está inactiva y conserva efectivo o posiciones.`,
+    cli: (d) => `Para reactivarla: atlas account update ${String(d.account_id)} --active.`,
+  },
   dangling_reference: {
     what: () => "Un activo apunta a un ETF de referencia que no existe en el catálogo.",
     todo: () =>
