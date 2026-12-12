@@ -86,20 +86,6 @@ locals {
       { Sid = "Write", Effect = "Allow", Action = ["s3:PutObject"], Resource = ["${local.data_arn}/jobs/mail/*"] },
       { Sid = "List", Effect = "Allow", Action = ["s3:ListBucket"], Resource = [local.data_arn], Condition = { StringLike = { "s3:prefix" = ["jobs/*", "prices/*", "reference/ecb/*", "access/*", "ledger/*"] } } },
       { Sid = "Config", Effect = "Allow", Action = ["ssm:GetParameter"], Resource = ["${local.ssm_base}/mail/recipient", "${local.ssm_base}/mail/amounts"] },
-      {
-        # The sender and its domain, the two identities (accepted, 016 questions section 9; which
-        # one SES evaluates is SIN VERIFICAR, questions.md E3 b0.1). The recipient of the condition
-        # and the one of /atlas/<env>/mail/recipient are the same variable (ADR-0034, row 12).
-        Sid      = "Send"
-        Effect   = "Allow"
-        Action   = ["ses:SendEmail"]
-        Resource = ["arn:aws:ses:${local.home}:${local.acct}:identity/${var.mail_sender}", "arn:aws:ses:${local.home}:${local.acct}:identity/${local.sender_host}"]
-        Condition = {
-          StringEquals                = { "ses:FromAddress" = var.mail_sender, "ses:ApiVersion" = "2" }
-          "ForAllValues:StringEquals" = { "ses:Recipients" = [var.mail_recipient] }
-          Null                        = { "ses:Recipients" = "false" }
-        }
-      },
       local.job_logs_statement["mail"],
     ]
 
@@ -146,6 +132,31 @@ resource "aws_iam_role_policy" "job" {
   policy = jsonencode({ Version = "2012-10-17", Statement = local.job_statements[each.key] })
 }
 
+# Sending is a policy of its own: the sender and the recipient are sensitive variables, and
+# a policy that carries them is shown as `(sensitive value)` in the `plan`, which hides any
+# change to it. Apart, the rest of the mail role stays readable when it is reviewed.
+resource "aws_iam_role_policy" "mail_send" {
+  name = "mail-send"
+  role = aws_iam_role.job["mail"].name
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      # The sender and its domain, the two identities (accepted, 016 questions section 9; which
+      # one SES evaluates is SIN VERIFICAR, questions.md E3 b0.1). The recipient of the condition
+      # and the one of /atlas/<env>/mail/recipient are the same variable (ADR-0034, row 12).
+      Sid      = "Send"
+      Effect   = "Allow"
+      Action   = ["ses:SendEmail"]
+      Resource = ["arn:aws:ses:${local.home}:${local.acct}:identity/${var.mail_sender}", "arn:aws:ses:${local.home}:${local.acct}:identity/${local.sender_host}"]
+      Condition = {
+        StringEquals                = { "ses:FromAddress" = var.mail_sender, "ses:ApiVersion" = "2" }
+        "ForAllValues:StringEquals" = { "ses:Recipients" = [var.mail_recipient] }
+        Null                        = { "ses:Recipients" = "false" }
+      }
+    }]
+  })
+}
+
 # Created here, before the functions, so that retention is ours (ADR-0034, row 3) and a
 # role needs no `logs:CreateLogGroup`.
 resource "aws_cloudwatch_log_group" "job" {
@@ -177,7 +188,7 @@ resource "aws_lambda_function" "job" {
     variables = merge(local.job_env_common[each.key], local.job_env_family[each.key])
   }
 
-  depends_on = [aws_cloudwatch_log_group.job, aws_iam_role.job, aws_iam_role_policy.job]
+  depends_on = [aws_cloudwatch_log_group.job, aws_iam_role.job, aws_iam_role_policy.job, aws_iam_role_policy.mail_send]
 }
 
 # Scheduler invokes asynchronously: no retry of Lambda's own (Scheduler retries twice) and

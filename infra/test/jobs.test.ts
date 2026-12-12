@@ -289,9 +289,9 @@ describe.each(ENVS)("the roles of the task functions of %s", (env) => {
 
   it("every ARN of the roles is of this environment, and none covers both (family 16)", () => {
     const policies = changes(plan).filter(
-      (c) => c.type === "aws_iam_role_policy" && /job|scheduler/.test(c.address),
+      (c) => c.type === "aws_iam_role_policy" && /job|mail_send|scheduler/.test(c.address),
     );
-    expect(policies).toHaveLength(6);
+    expect(policies).toHaveLength(7);
     for (const policy of policies) {
       expect(
         crossEnvironment(parsePolicy(policy.change.after?.policy), policy.address, env),
@@ -614,8 +614,8 @@ describe.each(ENVS)("Scheduler of %s", (env) => {
     ).toEqual([]);
     expect(costTypesGuardian(plan, new Set(costTypes().keys()))).toEqual([]);
     const sensitive = sensitiveInPolicies(plan).map((violation) => violation.address);
-    expect(sensitive).toEqual(['module.atlas.aws_iam_role_policy.job["mail"]']);
-    expect(sensitiveInPolicies(plan, ['module.atlas.aws_iam_role_policy.job["mail"]'])).toEqual([]);
+    expect(sensitive).toEqual(["module.atlas.aws_iam_role_policy.mail_send"]);
+    expect(sensitiveInPolicies(plan, ["module.atlas.aws_iam_role_policy.mail_send"])).toEqual([]);
   });
 });
 
