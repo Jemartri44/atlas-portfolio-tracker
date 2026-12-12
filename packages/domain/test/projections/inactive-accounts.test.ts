@@ -45,6 +45,29 @@ describe("an operation on an inactive account", () => {
     expect(warned(b)).not.toContain(valuation.id);
   });
 
+  it("does not warn a corporate action, which the user did not record on that account", () => {
+    const b = new LedgerBuilder();
+    catalogue(b);
+    b.buy({ account_id: "acc_fund", asset_id: "ast_world", quantity: "2", unit_price: "10" });
+    b.accountUpdated({ account_id: "acc_fund", ...account, active: false });
+    b.corporateAction({
+      kind: "issuer_liquidation",
+      asset_id: "ast_world",
+      effects: [
+        {
+          op: "forced_sale",
+          per_account: [{ account_id: "acc_fund", quantity: "all" }],
+          unit_price: "0",
+          currency: "EUR",
+          fx_rate: "1",
+          fx_rate_date: "2027-03-01",
+        },
+      ],
+      effective_date: "2027-03-01",
+    });
+    expect(warned(b)).toEqual([]);
+  });
+
   it("stops warning once the account is active again, and warns an account created inactive", () => {
     const b = new LedgerBuilder();
     catalogue(b);

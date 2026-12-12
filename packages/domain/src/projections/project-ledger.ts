@@ -589,8 +589,9 @@ export const projectLedger = (
     state.eventFacts.set(entry.event.id, { date: entry.date, type: entry.event.type });
     guarded(entry.event, () => {
       applyOperation(state, entry.event, entry.position);
-      // A price noted on an inactive account is not a movement of it.
-      if (entry.event.type !== "valuation") {
+      // A price noted, or a corporate action applied to every holder, is not something the user
+      // recorded on that account.
+      if (entry.event.type !== "valuation" && entry.event.type !== "corporate_action") {
         warnInactiveAccounts(state, entry.event.id, accountsOf(entry.event), entry.position);
       }
       // After applying, never before: an event the projection rejected must not
