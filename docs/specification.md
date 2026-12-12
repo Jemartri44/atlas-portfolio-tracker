@@ -43,10 +43,10 @@ Dos libros (`book`) independientes. Cada uno con sus reglas, sus métricas y su 
 
 | `book` | Nombre | Contenido | Plataforma | Métrica principal |
 |---|---|---|---|---|
-| `core` | **Cartera principal / núcleo** | Cuatro clases de activo: renta variable, renta fija, oro y cripto | MyInvestor (fondos), IBKR (ETC/ETP) | Desviación frente a pesos objetivo |
-| `bucket` | **Cubo especulativo** | Acciones al contado, operativa corta. Pequeña parte para especular, trastear y aprender | IBKR (cuenta separada) | Rendimiento frente al índice |
+| `core` | **Cartera principal / núcleo** | Cuatro clases de activo: renta variable, renta fija, oro y cripto | MyInvestor (fondos indexados y monetario), Trade Republic (ETC de oro físico y bitcoin en tenencia directa) | Desviación frente a pesos objetivo |
+| `bucket` | **Cubo especulativo** | Acciones al contado, operativa corta. Pequeña parte para especular, trastear y aprender | IBKR Irlanda (una sola cuenta, de efectivo) | Rendimiento frente al índice |
 
-**Uso previsto.** El dueño (2026-11-04): «Voy a usar myinvestor y ibkr con inversiones comunes» y «Yo quiero bitcoin y acciones a través de ibkr o myinvestor». Lo que sigue es lectura de los documentos, no decisión suya: el bitcoin cabe en el núcleo (`crypto`) como ETP o como tenencia directa anotada a mano, y las acciones sueltas en el cubo. Atlas cubre las dos vías del bitcoin (ETP: Modelo 720 y, por defecto, rendimiento del capital mobiliario, criterio #24; directo: permutas, Modelo 721, recompra de un año hacia delante), así que no hace falta decidirlo para empezar. En qué plataforma va cada cosa queda por confirmar con el dueño.
+**Plataformas** (decididas por el dueño el 2026-12-12). **MyInvestor** (española): fondos indexados de renta variable y un monetario. **Trade Republic**: ETC de oro físico y **bitcoin en tenencia directa** (custodiado por un tercero), en un banco alemán que opera por su **sucursal española**, con IBAN español. **Interactive Brokers Ireland**: una sola cuenta, de efectivo, que es la del cubo (acciones; sin productos complejos ni cripto, que el bróker le denegó). Por eso el bitcoin del núcleo es tenencia directa y no un ETP, aunque Atlas cubre las dos vías (ETP: Modelo 720 y, por defecto, rendimiento del capital mobiliario, criterio #24; directo: permutas, Modelo 721, recompra de un año hacia delante). La regla 13 del cubo se cumple por entidad: el núcleo está en MyInvestor y Trade Republic, el cubo en IBKR. *(Sustituye a la cita del dueño del 2026-11-04, «Voy a usar myinvestor y ibkr con inversiones comunes»: quedó superada por esta decisión.)*
 
 ### 3.1 Clases de activo del núcleo (`asset_class`)
 
@@ -190,13 +190,13 @@ Funcionalidad común a las cuatro clases de activo:
 
 - **Aviso de regla del umbral (6b)**: si el peso cae por debajo del mínimo de satélite, avisar de que la posición ha dejado de ser significativa.
 - Comisiones de compra acumuladas: con órdenes pequeñas se disparan y conviene verlas.
-- Entra en el cómputo del Modelo 720 (entidad extranjera).
+- Entra en el cómputo del Modelo 720 como valor en una entidad extranjera (Trade Republic opera por una sucursal española, pero la consulta V2475-25 solo habla del efectivo: `business-rules.md` §5.8).
 
-#### 6.1.3 Cripto (ETP o tenencia directa)
+#### 6.1.3 Cripto (tenencia directa o ETP)
 
 - Aviso de regla 6b, igual que el oro.
-- **Si hay tenencia directa**: registro de cada permuta como hecho imponible, con valoración en euros en el momento del canje, y **control del umbral del Modelo 721**.
-- **Si es ETP**: se trata como cualquier valor (Modelo 720), sin especificidad.
+- **Tenencia directa** (la del dueño, en Trade Republic): registro de cada permuta como hecho imponible, con valoración en euros en el momento del canje, y **control del umbral del Modelo 721**.
+- **Si fuera un ETP**: se trata como cualquier valor (Modelo 720), sin especificidad.
 
 ### 6.2 Cubo especulativo
 
@@ -242,11 +242,12 @@ Es el libro con más funcionalidad propia: es una parte pequeña de la cartera p
 |---|---|---|---|
 | Acciones, ETFs, ETCs | **EODHD**, API con clave gratuita (ADR-0031) | Buena | Cupo diario (20 llamadas) y condiciones de uso de una API gratuita |
 | Cripto directa (`<PAR>.CC`) | **EODHD** (ADR-0031, tercera enmienda). ~~CoinGecko Demo~~ | Verificada el 2026-09-27: el plan gratuito sirve `BTC-EUR.CC` | El cierre del fin de semana es provisional: se vuelve a pedir (`refetch_recent_days`) |
-| ETP de bitcoin (en IBKR) | **EODHD si su plan gratuito lo cubre**; si no, entrada manual | **Sin verificar** | Se comprueba con la clave en el primer despliegue (`docs/first-deploy-checks.md`); no se ha probado ningún ETP concreto |
+| ETP de bitcoin (si alguna vez hay uno) | **EODHD si su plan gratuito lo cubre**; si no, entrada manual | **Sin verificar** | Se comprueba con la clave en el primer despliegue (`docs/first-deploy-checks.md`); no se ha probado ningún ETP concreto |
 | Tipos de cambio | BCE (CSV/API oficial) | Excelente | Ninguno |
 | Valor liquidativo de fondos | `EUFUND` de EODHD si cubre el ISIN; si no, **aproximación por ETF equivalente**, siempre marcada como tal (ADR-0031) | Buena para consulta | No sirve para fiscalidad |
 | Valor liquidativo exacto | Entrada manual al registrar la operación | Exacta | Requiere disciplina |
 | Operaciones IBKR | Flex Query (API con token) | Excelente | Token a rotar |
+| Operaciones Trade Republic | Exportación CSV o entrada manual (no hay API oficial; las no oficiales piden teléfono y PIN, lo que el proyecto prohíbe) | Buena | Formato puede cambiar |
 | Operaciones MyInvestor | Subida de extracto o entrada manual | Buena | Formato puede cambiar |
 
 ### 7.1 Estrategia de precios: dos niveles
@@ -295,7 +296,8 @@ Toda entrada de datos tiene dos vías: **importación** y **manual**. La manual 
 | Origen | Formato | Método |
 |---|---|---|
 | IBKR | Flex Query (XML/CSV) | **Automático vía API** con token de solo lectura |
-| MyInvestor | Extracto exportado | Subida de fichero |
+| Trade Republic | Exportación CSV | Subida de fichero (sin API oficial) |
+| MyInvestor | Extracto exportado (Excel/PDF) | Subida de fichero |
 | Exchange de cripto | CSV | Subida de fichero |
 
 ### 8.2 Flujo de importación
