@@ -16,7 +16,9 @@
 #
 # It prints names and never a value: the content goes from the file to `gh` through a pipe,
 # so it is in no argument, no variable and no log. `--dry-run` checks the files and prints the
-# names it would set. Without it, the environment has to be typed on a terminal.
+# names it would set. Without it, `gh` has to be authenticated, the repository of this clone is
+# said, and the environment has to be typed on a terminal. A failure half way leaves the first
+# secrets set: run it again whole.
 set -euo pipefail
 
 die() { printf '%s\n' "$1" >&2; exit "${2:-1}"; }
@@ -60,8 +62,13 @@ if [ "$dry" = 1 ]; then
   exit 0
 fi
 [ -t 0 ] || die "$env_name: hace falta teclear el entorno y no hay terminal: no se ha tocado nada." 4
-printf 'Subir %d secretos de %s a GitHub desde los ficheros locales. Escribe «%s» para seguir: ' "${#targets[@]}" "$env_name" "$env_name"
-read -r typed
+gh auth status >/dev/null 2>&1 || die "gh no esta autenticado: ejecuta «gh auth login» y vuelve a empezar. No se ha tocado nada." 1
+# The repository of THIS clone, said before asking: `gh` would otherwise take the one of the
+# current directory, and production values would go wherever that points.
+repo="$(cd "$(dirname "${BASH_SOURCE[0]}")" && gh repo view --json nameWithOwner --jq .nameWithOwner 2>/dev/null)" || die "no se ha podido saber el repositorio de este clon. No se ha tocado nada." 1
+[ -n "$repo" ] || die "no se ha podido saber el repositorio de este clon. No se ha tocado nada." 1
+printf 'Subir %d secretos de %s a GitHub (%s) desde los ficheros locales. Escribe «%s» para seguir: ' "${#targets[@]}" "$env_name" "$repo" "$env_name"
+read -r typed || typed=""
 [ "$typed" = "$env_name" ] || { printf '%s\n' "Cancelado: no se ha tocado nada."; exit 0; }
 for target in "${targets[@]}"; do
   name="${target%%:*}"
@@ -69,6 +76,6 @@ for target in "${targets[@]}"; do
   file="${rest%%:*}"
   scope="${rest#*:}"
   # shellcheck disable=SC2086  # `scope` is `--env prod` or empty, written above
-  base64 -w0 "$file" | gh secret set "$name" $scope >/dev/null 2>&1 || die "$name: gh no ha podido guardarlo (su salida no se publica)." 1
+  base64 -w0 "$file" | gh secret set "$name" --repo "$repo" $scope >/dev/null 2>&1 || die "$name: gh no ha podido guardarlo (su salida no se publica). Los anteriores ya estan subidos: vuelve a ejecutarlo entero." 1
   printf 'guardado %s\n' "$name"
 done

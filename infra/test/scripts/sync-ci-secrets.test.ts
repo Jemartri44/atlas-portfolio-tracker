@@ -12,7 +12,9 @@ import { repoRoot } from "../lib/terraform.js";
 const SCRIPT = join(repoRoot, "infra", "scripts", "sync-ci-secrets.sh");
 const SECRET_LINE = 'oac_spa_id = "E0SECRETVALUE0"';
 
-const setup = (overrides: { stack?: string; bootstrap?: string; skip?: string } = {}) => {
+const setup = (
+  overrides: { stack?: string; bootstrap?: string; skip?: string; env?: string } = {},
+) => {
   const dir = mkdtempSync(join(tmpdir(), "atlas-sync-secrets-"));
   const bin = join(dir, "bin");
   const log = join(dir, "gh.log");
@@ -20,10 +22,20 @@ const setup = (overrides: { stack?: string; bootstrap?: string; skip?: string } 
   writeFileSync(log, "");
   writeFileSync(
     join(bin, "gh"),
-    `#!/usr/bin/env bash\nprintf '%s %s\\n' "$*" "$(sha256sum | cut -c1-64)" >> "${log}"\n`,
+    [
+      "#!/usr/bin/env bash",
+      `case "$1" in`,
+      `  auth) [ -z "$FAKE_GH_NO_AUTH" ] && exit 0 || exit 1 ;;`,
+      `  repo) echo "owner/atlas-test"; exit 0 ;;`,
+      "esac",
+      `printf '%s %s\\n' "$*" "$(sha256sum | cut -c1-64)" >> "${log}"`,
+      `[ -n "$FAKE_GH_FAIL" ] && { echo "E0SECRETVALUE0 leaked" >&2; exit 1; }`,
+      "exit 0",
+      "",
+    ].join("\n"),
   );
   chmodSync(join(bin, "gh"), 0o755);
-  const root = join(dir, "terraform", "prod");
+  const root = join(dir, "terraform", overrides.env ?? "prod");
   mkdirSync(root, { recursive: true });
   const files: Record<string, string> = {
     "stack.tfvars":
@@ -45,8 +57,8 @@ const hash = (text: string) =>
   createHash("sha256").update(Buffer.from(text).toString("base64")).digest("hex");
 const run = (env: NodeJS.ProcessEnv, args: string[], input?: string) =>
   spawnSync("bash", [SCRIPT, ...args], { env, encoding: "utf8", input });
-const onTerminal = (env: NodeJS.ProcessEnv, typed: string) =>
-  spawnSync("script", ["-qefc", `bash ${SCRIPT} --env prod`, "/dev/null"], {
+const onTerminal = (env: NodeJS.ProcessEnv, typed: string, name = "prod") =>
+  spawnSync("script", ["-qefc", `bash ${SCRIPT} --env ${name}`, "/dev/null"], {
     env,
     encoding: "utf8",
     input: `${typed}\n`,
@@ -92,13 +104,48 @@ describe("sync-ci-secrets.sh", () => {
     const stack = s.files["stack.tfvars"] as string;
     const backend = s.files["backend.hcl"] as string;
     expect(s.calls()).toEqual([
-      `secret set ATLAS_PLAN_PROD_TFVARS_B64 ${hash(stack)}`,
-      `secret set ATLAS_PLAN_PROD_BACKEND_B64 ${hash(backend)}`,
-      `secret set ATLAS_PROD_TFVARS_B64 --env prod ${hash(stack)}`,
-      `secret set ATLAS_PROD_BACKEND_B64 --env prod ${hash(backend)}`,
+      `secret set ATLAS_PLAN_PROD_TFVARS_B64 --repo owner/atlas-test ${hash(stack)}`,
+      `secret set ATLAS_PLAN_PROD_BACKEND_B64 --repo owner/atlas-test ${hash(backend)}`,
+      `secret set ATLAS_PROD_TFVARS_B64 --repo owner/atlas-test --env prod ${hash(stack)}`,
+      `secret set ATLAS_PROD_BACKEND_B64 --repo owner/atlas-test --env prod ${hash(backend)}`,
     ]);
     expect(result.stdout).toContain("guardado ATLAS_PROD_TFVARS_B64");
     expect(result.stdout).not.toContain("E0SECRETVALUE0");
     expect(result.stdout).not.toContain(Buffer.from(stack).toString("base64").slice(0, 20));
+  });
+
+  it("sets the four secrets of dev at the repository, none in an environment", () => {
+    const s = setup({ env: "dev" });
+    onTerminal(s.env, "dev", "dev");
+    const names = s.calls().map((call) => call.split(" ")[2]);
+    expect(names).toEqual([
+      "ATLAS_PLAN_DEV_TFVARS_B64",
+      "ATLAS_PLAN_DEV_BACKEND_B64",
+      "ATLAS_DEV_TFVARS_B64",
+      "ATLAS_DEV_BACKEND_B64",
+    ]);
+    expect(s.calls().join("\n")).not.toContain("--env");
+  });
+
+  it("refuses a mail_sender that differs, and touches nothing without an authenticated gh", () => {
+    const other = setup({
+      bootstrap: 'mail_sender = "b@example.invalid"\ndomain = "atlas.example.invalid"\n',
+    });
+    const mismatch = run(other.env, ["--env", "prod", "--dry-run"]);
+    expect(mismatch.status).toBe(2);
+    expect(mismatch.stderr).toContain("mail_sender");
+    const s = setup();
+    const result = onTerminal({ ...s.env, FAKE_GH_NO_AUTH: "1" }, "prod");
+    expect(result.stdout).toContain("gh auth login");
+    expect(s.calls()).toEqual([]);
+  });
+
+  it("says the repository before asking, and prints nothing of what gh answered when it fails", () => {
+    const s = setup();
+    const result = onTerminal({ ...s.env, FAKE_GH_FAIL: "1" }, "prod");
+    expect(result.stdout).toContain("owner/atlas-test");
+    expect(result.stdout).toContain("ATLAS_PLAN_PROD_TFVARS_B64: gh no ha podido guardarlo");
+    expect(result.stdout).toContain("vuelve a ejecutarlo entero");
+    expect(result.stdout + result.stderr).not.toContain("E0SECRETVALUE0");
   });
 });
