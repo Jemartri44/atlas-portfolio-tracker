@@ -21,10 +21,10 @@ Con las credenciales de administración y el `terraform.tfvars` de esa parte: `t
 ## Preparar los `tfvars` y el `backend.hcl` de un entorno
 
 Los secretos `ATLAS_<ENTORNO>_TFVARS_B64` y `ATLAS_<ENTORNO>_BACKEND_B64` (y los `ATLAS_PLAN_*`) son un fichero en base64 de una línea. Parte de los ejemplos, con valores de relleno:
-- `infra/envs/<dev|prod>/terraform.tfvars.example`: todas las variables obligatorias de la pila. Los cuatro valores de artefacto no van: los pone el *pipeline*. `certificate_arn`, `oac_spa_id` y `oac_api_id` salen de las salidas del *bootstrap* de ese entorno (paso 4 de arriba). **`mail_sender` y `domain` tienen que ser iguales que en el `terraform.tfvars` del *bootstrap* del mismo entorno**; nada lo comprueba sobre los ficheros privados.
+- `infra/envs/<dev|prod>/terraform.tfvars.example`: todas las variables obligatorias de la pila. Los cuatro valores de artefacto no van: los pone el *pipeline*. `certificate_arn`, `oac_spa_id` y `oac_api_id` salen de las salidas del *bootstrap* de ese entorno (paso 4 de arriba). **`mail_sender` y `domain` tienen que ser iguales que en el `terraform.tfvars` del *bootstrap* del mismo entorno**; `sync-ci-secrets.sh` lo comprueba sobre los ficheros privados.
 - `infra/envs/<dev|prod>/backend.hcl.example`: `bucket` (`atlas-account-tfstate-<sufijo>`, el del *bootstrap* de la cuenta), `key` (`envs/<entorno>/terraform.tfstate`) y `region`. `use_lockfile` ya está en `versions.tf`.
 
-Se suben sin pasar por la línea de órdenes ni el historial: `base64 -w0 <fichero> | gh secret set <NOMBRE>` (con `--env prod` para los `ATLAS_PROD_*`).
+Los ficheros de verdad viven en `~/personal/atlas/privado/terraform/<entorno>/` (`stack.tfvars`, `backend.hcl`, y el `terraform.tfvars` del *bootstrap*), y **son la fuente** (ADR-0034, nota del 2026-12-12). Los secretos se derivan de ellos, sin pasar por la línea de órdenes ni el historial, con `infra/scripts/sync-ci-secrets.sh --env <dev|prod>` (`--dry-run` para ver qué subiría): comprueba que `domain` y `mail_sender` coinciden con los del *bootstrap*, exige `gh` autenticado, dice el repositorio de este clon (con `--repo`, nunca el del directorio actual) y pide teclear el entorno en una terminal; solo imprime nombres. Los `ATLAS_PLAN_PROD_*` van al repositorio y los `ATLAS_PROD_*` al *environment* `prod`, como en «Activar los flujos». Si falla a medias, se vuelve a ejecutar entero. Cada vez que cambie uno de los ficheros, se vuelve a ejecutar.
 
 ## Plan de tarifa plana de CloudFront
 
